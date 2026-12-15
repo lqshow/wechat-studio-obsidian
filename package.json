@@ -1,6 +1,6 @@
 {
   "name": "wechat-studio-obsidian",
-  "version": "0.4.16",
+  "version": "0.4.17",
   "description": "Format notes for WeChat Official Account with 15 editorial styles, live preview, rich-text copy, and draft box push.",
   "type": "module",
   "private": true,
