@@ -10,7 +10,7 @@ import { isSafeHttpUrl, isSafeWechatArticleUrl, isTableDirectiveLine, parseTable
 import { parseVideoCardLines, renderVideoCardHtml } from '../../src/video-card.js'
 import { deriveCustomTheme } from '../../src/custom-theme.js'
 import { normalizeEndMark, renderEndMarkHtml } from '../../src/end-mark.js'
-import { normalizeImageFrame, renderImageFrameHtml } from '../../src/image-frame.js'
+import { IMAGE_WIDTH_MAX, IMAGE_WIDTH_MIN, normalizeImageFrame, parseImageWidth, renderImageFrameHtml } from '../../src/image-frame.js'
 
 const theme = (name, main, soft, tint, line, mark) => ({ name, main, soft, tint, line, mark })
 // 15 套配色：main 主色 / soft 浅底 / tint 色块 / line 线条 / mark 荧光笔
@@ -349,10 +349,11 @@ function callout(kind, textHtml, T) {
 
 const isPlainAlt = alt => ['image', 'img', '图片'].includes(alt.toLowerCase())
 
-function image(src, alt, T, imageFrame = 'default') {
+function image(src, alt, T, imageFrame = 'default', widthPct = null) {
   if (imageFrame !== 'default') {
-    return renderImageFrameHtml({ frame: imageFrame, src, alt, theme: T, captionHtml: note => caption(esc(note), T, 10, 0) })
+    return renderImageFrameHtml({ frame: imageFrame, src, alt, theme: T, widthPct, captionHtml: note => caption(esc(note), T, 10, 0) })
   }
+  const widthCss = Number.isInteger(widthPct) && widthPct >= IMAGE_WIDTH_MIN && widthPct < IMAGE_WIDTH_MAX ? `${widthPct}%` : '100%'
   const fr = {
     mag: 'border-radius:0;', geek: `border-radius:6px;border:1px solid ${BORDER};box-sizing:border-box;`, bold: 'border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,0.10);',
     muse: 'border-radius:0;padding:8px;background:#FFFFFF;border:1px solid #E6E3DC;box-sizing:border-box;',
@@ -363,10 +364,10 @@ function image(src, alt, T, imageFrame = 'default') {
   }[T.st] ?? 'border-radius:8px;'
   if (T.st === 'neo' || T.st === 'min') {
     const cap = alt && !isPlainAlt(alt) ? caption(esc(alt), T, 14, 0) : ''
-    return `<section style="margin:26px 0;text-align:center;"><img src="${src}" style="display:inline-block;width:100%;max-width:100%;vertical-align:top;border-radius:14px;box-shadow:0 12px 32px rgba(17,24,39,0.10);"/>${cap}</section>`
+    return `<section style="margin:26px 0;text-align:center;"><img src="${src}" style="display:inline-block;width:${widthCss};max-width:100%;vertical-align:top;border-radius:14px;box-shadow:0 12px 32px rgba(17,24,39,0.10);"/>${cap}</section>`
   }
   const cap = alt && !isPlainAlt(alt) ? caption(esc(alt), T, 8, 0) : ''
-  return `<section style="margin:24px 0;text-align:center;"><img src="${src}" style="display:inline-block;width:100%;max-width:100%;vertical-align:top;${fr}"/>${cap}</section>`
+  return `<section style="margin:24px 0;text-align:center;"><img src="${src}" style="display:inline-block;width:${widthCss};max-width:100%;vertical-align:top;${fr}"/>${cap}</section>`
 }
 
 /** 横滑图集，含标签、总张数、滑动提示、图注与随图胶囊页码点。 */
@@ -1719,7 +1720,7 @@ function check(md, htmlBody, banner, stat) {
   if (other.length) issues.push(`${other.length} 张图在外部图床，公众号会尝试转存，失败的要手动重传`)
   if (get(stat, '视频占位')) issues.push(`${stat['视频占位']} 处视频占位，需要在公众号里手动插视频或删掉`)
   const svgs = re(String.raw`<svg[\s\S]*?</svg>`).findall(htmlBody + (banner || ''))
-  const bad = svgs.filter(x => re(String.raw`\s(id|class)="`).search(x) || x.includes('<style') || x.includes('<script') || x.includes('Gradient'))
+  const bad = svgs.filter(x => re(String.raw`\s(id|class)="`).search(x) || x.includes('<style') || x.includes('<script') || x.includes('<defs') || x.includes('<pattern') || x.includes('url(#') || x.includes('Gradient'))
   if (bad.length) issues.push(`${bad.length} 个 SVG 含 id/class/style/script/渐变，公众号会吞掉，需要修`)
   if (get(stat, '动画卡', 0) > 3) issues.push(`动画卡有 ${stat['动画卡']} 张，超过 3 张会显得花，建议删到 3 张以内`)
   return [...issues, ...WARN]
@@ -1878,7 +1879,7 @@ function render(md, T, meta, stat = null) {
           }
         }
         const hasOwnCaption = Boolean(altText && !isPlainAlt(altText))
-        emit(image(mi[2], altText, T, imageFrame), !absorbedCaption, hasOwnCaption)
+        emit(image(mi[2], altText, T, imageFrame, parseImageWidth(g(mi, 3))), !absorbedCaption, hasOwnCaption)
       }
       i++; continue
     }
@@ -2270,6 +2271,7 @@ export function renderPage(source, { banner: bannerSpec, customColor, style: arg
     if (THEMED_BANNERS.includes(bst) && (body === null || typeof body !== 'object' || Array.isArray(body))) {
       throw new PyError('AttributeError', `'${body === null ? 'NoneType' : Array.isArray(body) ? 'list' : typeof body}' object has no attribute 'get'`)
     }
+    const specBrand = spec.brand && typeof spec.brand === 'object' && !Array.isArray(spec.brand) ? spec.brand : null
     if (THEMED_BANNERS.includes(bst) && get(body, 'theme', 'all') === 'all') {
       const themes = { ...B.THEMES } // 标题卡 / 大字海报 / 潮酷 / 艺术横幅跟着配色换色
       for (const [k, T] of Object.entries(themeTable)) themes[k] = { main: T.main, light: T.tint, line: T.line, border: T.tint, bg: T.soft, mark: T.mark, noir: NOIR_ACCENTS[k] ?? T.line }
@@ -2282,6 +2284,12 @@ export function renderPage(source, { banner: bannerSpec, customColor, style: arg
       }))
       banner = perTheme(spec.style)
       if (spec.style === 'poster') bannerNeo = perTheme('neo') // 正文切到质感时，横幅自动换成质感版
+    } else if (!THEMED_BANNERS.includes(bst) && specBrand && !B.isDefaultBrand(specBrand)) {
+      banner = Object.fromEntries(Object.keys(themeTable).map(k => {
+        const sp = jsonCopy(spec)
+        sp.brand = { ...specBrand, accent: themeTable[k].main }
+        return [k, B.build(sp)]
+      }))
     } else {
       banner = { _: B.build(spec) }
     }
@@ -2369,6 +2377,7 @@ export function renderFragment(source, { banner: bannerSpec, customColor, style:
     const bst = get(spec, 'style')
     const key = bst === 'neo' ? 'poster' : (THEMED_BANNERS.includes(bst) ? bst : 'poster')
     const bBody = get(spec, key, {})
+    const specBrand = spec.brand && typeof spec.brand === 'object' && !Array.isArray(spec.brand) ? spec.brand : null
     if (THEMED_BANNERS.includes(bst) && get(bBody, 'theme', 'all') === 'all') {
       const themes = { ...B.THEMES }
       for (const [k, T] of Object.entries(themeTable)) themes[k] = { main: T.main, light: T.tint, line: T.line, border: T.tint, bg: T.soft, mark: T.mark, noir: NOIR_ACCENTS[k] ?? T.line }
@@ -2376,6 +2385,10 @@ export function renderFragment(source, { banner: bannerSpec, customColor, style:
       if (style === 'neo' && sp.style === 'poster') sp.style = 'neo'
       sp[key].theme = theme
       bannerHtml = B.build(sp, themes)
+    } else if (!THEMED_BANNERS.includes(bst) && specBrand && !B.isDefaultBrand(specBrand)) {
+      const sp = jsonCopy(spec)
+      sp.brand = { ...specBrand, accent: pal.main }
+      bannerHtml = B.build(sp)
     } else {
       bannerHtml = B.build(spec)
     }
