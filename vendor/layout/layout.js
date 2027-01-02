@@ -11,6 +11,7 @@ import { parseVideoCardLines, renderVideoCardHtml } from '../../src/video-card.j
 import { deriveCustomTheme } from '../../src/custom-theme.js'
 import { normalizeEndMark, renderEndMarkHtml } from '../../src/end-mark.js'
 import { IMAGE_WIDTH_MAX, IMAGE_WIDTH_MIN, normalizeImageFrame, parseImageWidth, renderImageFrameHtml } from '../../src/image-frame.js'
+import { isWechatImageUrl } from '../../src/wechat-image-url.js'
 
 const theme = (name, main, soft, tint, line, mark) => ({ name, main, soft, tint, line, mark })
 // 15 套配色：main 主色 / soft 浅底 / tint 色块 / line 线条 / mark 荧光笔
@@ -1714,7 +1715,7 @@ function check(md, htmlBody, banner, stat) {
   stat['图片'] = imgs.length
   const temp = imgs.filter(u => TEMP_IMG.search(u))
   const local = imgs.filter(u => !u.startsWith('http') && !temp.includes(u))
-  const other = imgs.filter(u => u.startsWith('http') && !u.includes('mmbiz.qpic.cn') && !temp.includes(u))
+  const other = imgs.filter(u => u.startsWith('http') && !isWechatImageUrl(u) && !temp.includes(u))
   if (temp.length) issues.push(`${temp.length} 张图是飞书临时链接，粘进公众号会丢，发布前换成公众号图库地址`)
   if (local.length) issues.push(`${local.length} 张图是本地路径或 base64，粘进公众号会丢：${slice(local[0], 0, 60)}…`)
   if (other.length) issues.push(`${other.length} 张图在外部图床，公众号会尝试转存，失败的要手动重传`)
@@ -2039,9 +2040,9 @@ body.studio-embedded .phone{max-width:600px;background:#fff;border:1px solid #e6
 </section>
 <section id="follow-options" hidden><label class="follow">文末关注卡 <input id="follow-card" type="checkbox" role="switch"></label></section>
 <section><h3>头像</h3>
-<label for="gif">公众号图片地址</label><input type="text" id="gif" placeholder="留空自动使用首字徽章，或填 https://mmbiz.qpic.cn/…">
+<label for="gif">公众号图片地址</label><input type="text" id="gif" placeholder="留空自动使用首字徽章，或填公众号素材库图片地址（https://*.qpic.cn/…）">
 <p class="avatar-hint">不填也能直接复制，自动用作者首字徽章兜底。</p>
-<details class="avatar-help"><summary>如何获取公众号图片地址？</summary><ol><li>登录公众号后台，在「内容管理 → 素材库」上传头像图片</li><li>点开图片后右键选择「复制图片地址」</li><li>粘贴到上方输入框（以 <code>https://mmbiz.qpic.cn/</code> 开头）</li></ol></details></section>
+<details class="avatar-help"><summary>如何获取公众号图片地址？</summary><ol><li>登录公众号后台，在「内容管理 → 素材库」上传头像图片</li><li>点开图片后右键选择「复制图片地址」</li><li>粘贴到上方输入框（以 <code>https://mmbiz.qpic.cn/</code>、<code>https://mmecoa.qpic.cn/</code> 等微信图床域名开头）</li></ol></details></section>
 </aside></div>
 <div id="manual"><div><b>浏览器没让我写剪贴板，请手动复制</b><p style="font-size:13px;color:#666">已全选，按 ⌘C / Ctrl+C。</p><textarea readonly></textarea><p style="text-align:right"><button class="ghost" onclick="document.getElementById('manual').style.display='none'">关闭</button></p></div></div>
 <div id="toast" role="status"></div>
@@ -2084,8 +2085,8 @@ let theme=(D.fixed_theme||EMBED)?D.default_theme:(ls('lq_layout_theme')||D.defau
 let style=(D.fixed_style||EMBED)?D.default_style:(ls('lq_layout_style')||D.default_style); if(!D.styles[style])style=D.default_style;
 function esc(u){return u.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}
 function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
-function avatarBadgeHtml(){const m=D.palette[theme].main,ch=escHtml(D.avatar_initial||'文');return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72" style="display:block;width:72px;height:72px;"><rect width="72" height="72" rx="36" fill="'+m+'"/><text x="36" y="47" font-size="30" font-weight="800" fill="#FFFFFF" text-anchor="middle" font-family="\'PingFang SC\',\'Helvetica Neue\',sans-serif">'+ch+'</text></svg>'}
-function avatarBadgeSvg(x,y,w,h){const m=D.palette[theme].main,ch=escHtml(D.avatar_initial||'文'),nw=+w,nh=+h,cx=Math.round((+x)+nw/2),aligned=nw===84&&nh===80,cy=aligned?Math.round((+y)+44):Math.round((+y)+nh/2),r=aligned?34:Math.round(Math.min(nw,nh)*0.38),fs=Math.round(r*0.92);return '<g><circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="'+m+'"/><text x="'+cx+'" y="'+Math.round(cy+fs*0.35)+'" font-size="'+fs+'" font-weight="800" fill="#FFFFFF" text-anchor="middle" font-family="\'PingFang SC\',\'Helvetica Neue\',sans-serif">'+ch+'</text></g>'}
+function avatarBadgeHtml(){const m=D.palette[theme].main,ch=escHtml(D.avatar_initial||'文');return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72" style="display:block;width:72px;height:72px;-webkit-text-size-adjust:100%;text-size-adjust:100%;"><rect width="72" height="72" rx="36" fill="'+m+'"/><text x="36" y="47" font-size="30" font-weight="800" fill="#FFFFFF" text-anchor="middle" font-family="\'PingFang SC\',\'Helvetica Neue\',sans-serif" style="font-size:30px;">'+ch+'</text></svg>'}
+function avatarBadgeSvg(x,y,w,h){const m=D.palette[theme].main,ch=escHtml(D.avatar_initial||'文'),nw=+w,nh=+h,cx=Math.round((+x)+nw/2),aligned=nw===84&&nh===80,cy=aligned?Math.round((+y)+44):Math.round((+y)+nh/2),r=aligned?34:Math.round(Math.min(nw,nh)*0.38),fs=Math.round(r*0.92);return '<g><circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="'+m+'"/><text x="'+cx+'" y="'+Math.round(cy+fs*0.35)+'" font-size="'+fs+'" font-weight="800" fill="#FFFFFF" text-anchor="middle" font-family="\'PingFang SC\',\'Helvetica Neue\',sans-serif" style="font-size:'+fs+'px;">'+ch+'</text></g>'}
 function fillAvatar(html,u){if(u)return html.split('GIF_URL_HERE').join(u);return html.replace(/<img\s+src="GIF_URL_HERE"[^>]*\/>/g,()=>avatarBadgeHtml()).replace(/<image\s+x="([^"]+)"\s+y="([^"]+)"\s+width="([^"]+)"\s+height="([^"]+)"[^>]*href="GIF_URL_HERE"\s*\/>/g,(_,x,y,w,h)=>avatarBadgeSvg(x,y,w,h))}
 function paint(h){for(const k in D.tokens)h=h.split(D.tokens[k]).join(D.palette[theme][k]);return h}
 function parts(u){const BN=(style=='neo'&&D.banner_neo)?D.banner_neo:D.banner;const b=BN?(BN[theme]||BN._):'';return {banner:fillAvatar(b,u),body:fillAvatar(paint(D.styles[style]),u)}}
@@ -2188,10 +2189,10 @@ function showToast(t){const el=document.getElementById('toast');el.textContent=t
 function flash(b,t){const o=b.dataset.l||b.textContent;b.dataset.l=o;b.textContent=t;setTimeout(()=>b.textContent=o,1800)}
 function contentFor(part,fallback){const u=G.value.trim();const raw=parts('GIF_URL_HERE');if((part?raw[part]:raw.banner+raw.body).indexOf('GIF_URL_HERE')<0)return parts('');
   if(fallback||!u)return parts('');
-  if(!/^https:\/\/mmbiz\.qpic\.cn\//.test(u))return null;
+  if(!/^https:\/\/(?:[a-z0-9-]+\.)*(?:qpic\.cn|qlogo\.cn)\//i.test(u))return null;
   return parts(esc(u))}
 function need(part,fallback,retry){const p=contentFor(part,fallback);
-  if(!p){msg('头像地址要以 https://mmbiz.qpic.cn/ 开头（公众号图库里的图）',false,{label:'改用默认徽章直接复制',onClick:retry});toggleSettings(true);G.focus()}
+  if(!p){msg('头像地址需要是公众号素材库或微信图床的 https 链接（如 *.qpic.cn / *.qlogo.cn）',false,{label:'改用默认徽章直接复制',onClick:retry});toggleSettings(true);G.focus()}
   return p}
 function legacy(h,p){let d=false;const f=e=>{e.clipboardData.setData('text/html',h);e.clipboardData.setData('text/plain',p);e.preventDefault();d=true};
   document.addEventListener('copy',f);let ok=false;try{ok=document.execCommand('copy')}catch(e){}document.removeEventListener('copy',f);return ok&&d}
@@ -2222,6 +2223,59 @@ document.getElementById('push-draft').onclick=()=>pushDraft(document.getElementB
 
 const ORDER = ['图片', '图注', '视频占位', '动画卡', '滑动卡']
 const jsonCopy = v => JSON.parse(JSON.stringify(v))
+
+function mergeInlineStyle(tag, declarations) {
+  const styleMatch = tag.match(/\sstyle="([^"]*)"/)
+  if (styleMatch) {
+    const existing = styleMatch[1]
+    const toAdd = declarations.filter(([prop]) => !new RegExp(`(?:^|;)\\s*${prop}\\s*:`, 'i').test(existing))
+    if (!toAdd.length) return tag
+    const trimmed = existing.trim()
+    const sep = trimmed && !trimmed.endsWith(';') ? ';' : ''
+    const merged = `${trimmed}${sep}${toAdd.map(([prop, val]) => `${prop}:${val}`).join(';')};`
+    return tag.replace(styleMatch[0], ` style="${merged}"`)
+  }
+  const styleVal = declarations.map(([prop, val]) => `${prop}:${val}`).join(';') + ';'
+  return tag.replace(/(\s*\/?>)$/, ` style="${styleVal}"$1`)
+}
+
+function cssFontSizeValue(raw) {
+  const v = String(raw || '').trim()
+  if (!v) return ''
+  return /^\d+(?:\.\d+)?$/.test(v) ? `${v}px` : v
+}
+
+/**
+ * 兼容新版 iOS 微信 / WebKit 移动端样式表覆盖 SVG 表现属性 font-size 的问题：
+ * 保留原 font-size="..."（兼容旧系统手机），同时补充高优先级内联 style="font-size:<N>px;"，
+ * 并同步给 <text> 内的 <tspan> 以及为 <svg> 加上防字号缩放声明。
+ */
+export function hardenWechatSvgText(html) {
+  if (!html || !html.includes('<svg')) return html
+  return html.replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/g, svgBlock => {
+    let out = svgBlock.replace(/^<svg\b[^>]*>/, openTag =>
+      mergeInlineStyle(openTag, [
+        ['-webkit-text-size-adjust', '100%'],
+        ['text-size-adjust', '100%'],
+      ])
+    )
+    out = out.replace(/<text\b([^>]*)>([\s\S]*?)<\/text>/g, (full, attrs, inner) => {
+      const openTag = `<text${attrs}>`
+      const fsMatch = attrs.match(/\bfont-size="([^"]+)"/)
+      const parentCssSize = fsMatch ? cssFontSizeValue(fsMatch[1]) : ''
+      const nextOpen = parentCssSize ? mergeInlineStyle(openTag, [['font-size', parentCssSize]]) : openTag
+      const nextInner = inner.includes('<tspan')
+        ? inner.replace(/<tspan\b[^>]*>/g, tspanTag => {
+            const tFs = tspanTag.match(/\bfont-size="([^"]+)"/)
+            const cssSize = tFs ? cssFontSizeValue(tFs[1]) : parentCssSize
+            return cssSize ? mergeInlineStyle(tspanTag, [['font-size', cssSize]]) : tspanTag
+          })
+        : inner
+      return `${nextOpen}${nextInner}</text>`
+    })
+    return out
+  })
+}
 
 /**
  * 渲染整篇排版页，对应原 layout.py 的 `layout.py article.md --out out [...]`。
@@ -2257,7 +2311,7 @@ export function renderPage(source, { banner: bannerSpec, customColor, style: arg
     rendered[k] = fixEmpty(render(md, { ...TOK, st: k, r: STYLES[k].r }, Object.assign(Object.create(null), meta), k === style ? stat : {}))
     if (k === 'dark') rendered[k] = darkFix(rendered[k])
     else if (k === 'noir') rendered[k] = noirFix(rendered[k])
-    rendered[k] = stripTableSentinels(rendered[k])
+    rendered[k] = hardenWechatSvgText(stripTableSentinels(rendered[k]))
     if (k !== style) WARN.length = n
   }
   const styles = Object.fromEntries(Object.keys(STYLES).map(k => [k, rendered[k]]))
@@ -2280,7 +2334,7 @@ export function renderPage(source, { banner: bannerSpec, customColor, style: arg
         sp.style = st
         if (!Object.hasOwn(sp, key)) throw new PyError('KeyError', `'${key}'`)
         sp[key].theme = k
-        return [k, B.build(sp, themes)]
+        return [k, hardenWechatSvgText(B.build(sp, themes))]
       }))
       banner = perTheme(spec.style)
       if (spec.style === 'poster') bannerNeo = perTheme('neo') // 正文切到质感时，横幅自动换成质感版
@@ -2288,10 +2342,10 @@ export function renderPage(source, { banner: bannerSpec, customColor, style: arg
       banner = Object.fromEntries(Object.keys(themeTable).map(k => {
         const sp = jsonCopy(spec)
         sp.brand = { ...specBrand, accent: themeTable[k].main }
-        return [k, B.build(sp)]
+        return [k, hardenWechatSvgText(B.build(sp))]
       }))
     } else {
-      banner = { _: B.build(spec) }
+      banner = { _: hardenWechatSvgText(B.build(spec)) }
     }
     for (const x of B.checkSpec(spec, Object.values(banner))) warn('横幅：' + x)
   }
@@ -2334,7 +2388,7 @@ export function renderSvgCard(kind, title, lines, { style = 'std', theme = 'oran
   WARN = []
   TAP = tapCards
   const T = { ...themeTable[theme], st: style, r: STYLES[style].r }
-  const html = svgCardHtml(kind, title, lines, T)
+  const html = hardenWechatSvgText(svgCardHtml(kind, title, lines, T))
   return { html, warnings: [...WARN] }
 }
 
@@ -2412,8 +2466,8 @@ export function renderFragment(source, { banner: bannerSpec, customColor, style:
       .replace(/<image\s+x="([^"]+)"\s+y="([^"]+)"\s+width="([^"]+)"\s+height="([^"]+)"[^>]*href="GIF_URL_HERE"\s*\/>/g, (_, x, y, w, h_) => badgeSvg(x, y, w, h_))
   }
   const u = String(avatarUrl || '').trim()
-  const finalBanner = fillAvatar(bannerHtml, u)
-  const finalBody = fillAvatar(body, u)
+  const finalBanner = hardenWechatSvgText(fillAvatar(bannerHtml, u))
+  const finalBody = hardenWechatSvgText(fillAvatar(body, u))
   const html = (finalBanner ? `<section style="margin:0 0 24px">${finalBanner}</section>` : '') + finalBody
   const issues = check(md, body, bannerHtml, stat)
   const blocking = issues.filter(issue => issue.includes('飞书临时链接') || issue.includes('本地路径或 base64'))

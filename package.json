@@ -1,6 +1,6 @@
 {
   "name": "wechat-studio-obsidian",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "Format notes for WeChat Official Account with 15 editorial styles, live preview, rich-text copy, and draft box push.",
   "type": "module",
   "private": true,
@@ -13,10 +13,10 @@
     "build": "node scripts/build.mjs"
   },
   "devDependencies": {
-    "@jsquash/webp": "^1.5.0",
-    "esbuild": "^0.28.2",
-    "jpeg-js": "^0.4.4",
-    "obsidian": "^1.16.0",
-    "pngjs": "^7.0.0"
+    "@jsquash/webp": "1.5.0",
+    "esbuild": "0.28.2",
+    "jpeg-js": "0.4.4",
+    "obsidian": "1.16.0",
+    "pngjs": "7.0.0"
   }
 }
